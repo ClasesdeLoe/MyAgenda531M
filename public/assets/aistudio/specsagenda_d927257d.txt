@@ -1,0 +1,134 @@
+Especificaciones — App 4: Agenda con Control de Tareas
+Documento autocontenido. Contiene todo lo necesario para construir, probar y publicar la app con Google AI Studio (modo Build) + Supabase + GitHub + Vercel, usando solo planes gratuitos. La guía paso a paso de cuentas y publicación está en guia-publicacion.md.
+
+
+1. Objetivo
+Aplicación web de uso personal para organizar el día: citas con hora, tareas pendientes y realizadas, y el horario laboral, todo visible en una sola pantalla. Las tareas que no se alcanzan a hacer se pasan al día siguiente con un botón.
+2. Alcance
+Incluye
+
+Citas con fecha, hora de inicio y fin, lugar, con quién y recordatorio.
+Tareas por día con prioridad, que se marcan como realizadas o se pasan a mañana.
+Horario laboral configurable por día de la semana.
+Vista diaria (citas, horario laboral, tareas pendientes y realizadas a la vez) y vista semanal.
+Recordatorios dentro de la app (aviso visual y sonoro mientras la app está abierta).
+
+No incluye
+
+Login, usuarios ni roles (es de un solo usuario).
+Notificaciones push (no avisa con la app cerrada).
+Integración con Google Calendar u otros calendarios.
+Vista mensual.
+Citas recurrentes.
+Importar o exportar datos.
+3. Stack y reglas técnicas (obligatorias)
+Aspecto
+Decisión
+Frontend
+React + TypeScript + Vite + Tailwind CSS
+Navegación
+React Router
+Iconos
+lucide-react
+Fechas
+date-fns con el locale es
+Base de datos
+Supabase (PostgreSQL) con @supabase/supabase-js v2
+Hosting
+Vercel (plan Hobby)
+
+
+Reglas:
+
+Sin login. La app abre directamente en la vista diaria de hoy.
+Sin datos simulados ni localStorage para los datos. Todo se lee y escribe en Supabase. La base de datos ya existe (sección 5); la app no crea tablas. (Excepción: la lista de recordatorios ya mostrados, ver R9.)
+No usar la API de Gemini ni ningún servicio de IA dentro de la app.
+Idioma: español de Colombia en toda la interfaz.
+Fechas y horas: formato dd/mm/aaaa, horas en formato de 12 horas (2:30 p. m.). Zona horaria America/Bogota. La semana empieza el lunes.
+Responsive, mobile-first (mínimo 360 px de ancho): barra inferior en móvil y barra lateral en escritorio (≥ 1024 px).
+Cada pantalla maneja tres estados: cargando, vacío y error (con botón "Reintentar").
+Antes de eliminar, pedir confirmación en un diálogo.
+Mostrar notificaciones breves (toasts) de éxito o error tras cada acción.
+Los mensajes de error que devuelve la base de datos se muestran al usuario tal como vienen (están redactados en español).
+
+6. Reglas de negocio
+#
+Regla
+R1
+Cita: título, fecha, hora de inicio y hora de fin son obligatorios; la hora de fin debe ser posterior a la de inicio.
+R2
+Antes de guardar una cita, la app llama a citas_cruzadas. Si hay cruces, muestra un aviso con las citas que se cruzan y deja elegir "Guardar de todas formas" o "Cambiar horario".
+R3
+Si la cita queda total o parcialmente fuera del horario laboral (o en un día no laborable), se guarda igual, pero se muestra con un ícono de advertencia.
+R4
+Las citas canceladas se ocultan por defecto en las vistas, con un interruptor "Ver canceladas".
+R5
+Tarea: título y fecha son obligatorios; la prioridad por defecto es media.
+R6
+Marcar o desmarcar una tarea como realizada es un clic en su casilla (la fecha de realización la pone la base de datos).
+R7
+El botón "Mañana →" de cada tarea pendiente llama a pasar_a_manana. El botón "Pasar pendientes a mañana" de la vista diaria llama a pasar_pendientes_a_manana con la fecha mostrada, previa confirmación.
+R8
+En la vista de hoy, las tareas atrasadas aparecen en una sección propia, en rojo, con la fecha original. En días distintos de hoy no se muestran atrasadas.
+R9
+Recordatorios dentro de la app: cada 30 segundos, la app revisa las citas programadas de hoy con recordatorio_minutos no nulo y las tareas pendientes de hoy con hora_recordatorio. Si llegó la hora del aviso (inicio de la cita − minutos, o la hora del recordatorio de la tarea) y aún no se ha mostrado, muestra un aviso emergente con sonido corto y, si el usuario dio permiso, una notificación del navegador con la API Notification. Los IDs de avisos ya mostrados se guardan en localStorage (con la fecha) para no repetirlos.
+R10
+La primera vez que el usuario abre la app, se muestra un banner que explica que los recordatorios solo funcionan con la app abierta, con un botón "Activar notificaciones" que pide el permiso del navegador.
+R11
+Una cita pasada que sigue "programada" se muestra atenuada, con un botón rápido "Marcar completada".
+
+
+
+7. Pantallas
+Navegación principal: Hoy · Semana · Tareas · Horario.
+7.1 Vista diaria (pantalla principal)
+Encabezado:
+
+Fecha completa ("viernes, 30 de octubre de 2026"), botones ← día anterior, Hoy, día siguiente → y un selector de fecha.
+Resumen: número de citas, tareas realizadas / total y una barra de progreso.
+Botones "+ Cita" y "+ Tarea".
+
+Cuerpo. En escritorio, dos columnas que se ven simultáneamente:
+
+Izquierda (≈ 60 %): línea de tiempo de 6:00 a. m. a 10:00 p. m. en franjas de 30 minutos.
+El horario laboral del día aparece sombreado; fuera de él, fondo gris claro. Si el día no es laborable, un aviso "Día no laborable".
+Las citas son bloques posicionados según su hora, con título, hora y lugar. Si se cruzan, se dividen el ancho.
+Una línea roja marca la hora actual (solo en hoy).
+Clic en un espacio vacío: crear cita a esa hora. Clic en una cita: ver o editar.
+Derecha (≈ 40 %): tareas, en tres secciones:
+Atrasadas (solo hoy, R8).
+Pendientes, ordenadas por prioridad (alta → baja). Cada una con casilla, título, punto de color según la prioridad (alta = rojo, media = ámbar, baja = gris), indicador "aplazada N veces" si aplica, y botón "Mañana →".
+Realizadas, tachadas, con la hora en que se completaron.
+Al pie: botón "Pasar pendientes a mañana" (R7).
+
+En móvil el mismo contenido va apilado: primero un bloque compacto de tareas (pendientes y atrasadas), luego la línea de tiempo y al final las realizadas. Debe verse todo en la misma pantalla con desplazamiento vertical, sin cambiar de pestaña.
+7.2 Vista semanal
+Semana de lunes a domingo, con navegación ← semana anterior, Esta semana, semana siguiente →.
+Escritorio: 7 columnas con línea de tiempo compartida (como la vista diaria, más compacta), con el horario laboral sombreado y las citas como bloques. En el encabezado de cada día: fecha, número de citas, horas en citas y contador de tareas "realizadas / total" (de resumen_semana).
+Móvil: lista por día (lunes a domingo); cada día muestra sus citas en orden y el contador de tareas.
+Clic en un día: abre su vista diaria.
+7.3 Tareas
+Lista de todas las tareas pendientes agrupadas por fecha (Atrasadas, Hoy, Mañana, Próximos días), con filtro por prioridad y búsqueda por texto.
+Sección plegable "Realizadas en los últimos 7 días".
+7.4 Horario
+Tabla de los 7 días con interruptor "laborable" y horas de inicio y fin. Guarda en horario_laboral.
+7.5 Formularios
+Cita: título, fecha, hora de inicio, hora de fin (por defecto inicio + 1 hora), lugar, con quién, descripción, recordatorio (sin recordatorio, a la hora, 5, 10, 15, 30 min, 1 h, 2 h, 1 día antes) y estado (al editar). Botón eliminar al editar.
+Tarea: título, fecha (por defecto el día que se está viendo), prioridad, hora de recordatorio opcional y descripción. Botón eliminar al editar.
+
+
+8. Criterios de aceptación
+La app abre en la vista diaria de hoy sin pedir login.
+En escritorio, la vista diaria muestra al mismo tiempo la línea de tiempo con el horario laboral sombreado, las citas, las tareas pendientes y las realizadas.
+En un celular de 360 px, la vista diaria muestra todo apilado sin desbordes horizontales.
+Una cita de 9:00 a 10:00 aparece en la posición correcta de la línea de tiempo.
+Crear una cita que se cruza con otra muestra el aviso de cruce con la cita existente.
+Una cita fuera del horario laboral se guarda y muestra el ícono de advertencia.
+Marcar una tarea la mueve a Realizadas; desmarcarla la devuelve a Pendientes.
+"Mañana →" mueve la tarea al día siguiente y muestra "aplazada 1 vez".
+Una tarea atrasada aparece en la sección Atrasadas de hoy y, con "Mañana →", pasa al día siguiente de hoy.
+"Pasar pendientes a mañana" mueve todas las pendientes del día mostrado.
+Cambiar el horario de un día en Horario cambia la franja sombreada en las vistas.
+Con la app abierta, una cita con recordatorio de 5 minutos muestra el aviso 5 minutos antes, una sola vez.
+La vista semanal empieza el lunes y muestra los contadores de tareas por día.
+Recargar cualquier página interna en Vercel no da error 404.

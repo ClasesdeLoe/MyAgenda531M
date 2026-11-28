@@ -1,0 +1,6 @@
+{
+  "name": "Agenda Personal",
+  "description": "Aplicación personal para organizar citas, tareas pendientes y horario laboral en una sola pantalla.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
